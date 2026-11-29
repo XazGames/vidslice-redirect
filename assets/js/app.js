@@ -345,6 +345,8 @@
     var canvas = document.querySelector('.dot-field');
     if (!glow && !canvas) return;
 
+    var touchDevice = window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    var lastWidth = 0;
     var pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     var current = { x: pointer.x, y: pointer.y };
     var dots = [];
@@ -360,8 +362,14 @@
     var grabRadius = 170;
 
     function resize() {
-      width = window.innerWidth;
-      height = window.innerHeight;
+      var nextWidth = window.innerWidth;
+      var nextHeight = window.innerHeight;
+      // Мобильные браузеры меняют innerHeight при скролле (скрытие адресной строки).
+      // Не пересоздаём звёзды и кометы из-за этого — фон остаётся на месте.
+      if (touchDevice && lastWidth === nextWidth && height) return;
+      lastWidth = nextWidth;
+      width = nextWidth;
+      height = nextHeight;
       if (canvas) {
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
@@ -548,6 +556,7 @@
     }
 
     window.addEventListener('pointermove', function (event) {
+      if (touchDevice || event.pointerType === 'touch') return;
       var dx = event.clientX - pointer.x;
       var dy = event.clientY - pointer.y;
       pointer.x = event.clientX;
@@ -561,6 +570,7 @@
     }, { passive: true });
 
     window.addEventListener('pointerdown', function (event) {
+      if (touchDevice || event.pointerType === 'touch') return;
       if (event.button !== 0) return;
       if (event.target.closest('button, a, input, textarea, select, label, summary, [role="button"], [contenteditable="true"], .card, .modal, .picker, .account-shell, .projects-gallery, .photo-screen__shell, .cropbox, .timeline, .track')) return;
       grabbing = true;
