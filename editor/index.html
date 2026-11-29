@@ -39,12 +39,12 @@
       if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
     } catch (error) { }
   </script>
-  <link rel="stylesheet" href="/assets/css/app.css?v=20261129m2">
+  <link rel="stylesheet" href="/assets/css/app.css?v=20261129m3">
   <link rel="stylesheet" href="/assets/css/mobile-sheets.css?v=20261123m4">
   <link rel="stylesheet" href="/assets/css/site-decor-v2.css?v=20261123d11">
   <link rel="stylesheet" href="/assets/css/share.css?v=20261124s7">
   <script src="/vendor/ffmpeg/ffmpeg.js" defer></script>
-  <script src="/assets/js/app.js?v=20261129m2" defer></script>
+  <script src="/assets/js/app.js?v=20261129m3" defer></script>
   <script src="/assets/js/mobile-sheets.js?v=20261123m4" defer></script>
   <script src="/assets/js/site-decor.js?v=20261123d10" defer></script>
   <script src="/assets/js/share.js?v=20261124s7" defer></script>
@@ -89,12 +89,6 @@
               <span>или нажмите, чтобы выбрать файл - MP4, MOV, WebM, MKV</span>
             </div>
           </label>
-          <div class="replace-row">
-            <button class="replace-btn" id="videoReplace" type="button" hidden>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
-              <span>Заменить видео</span>
-            </button>
-          </div>
           <input id="videoInput" type="file" accept="video/*" hidden>
         </div>
 
@@ -108,6 +102,13 @@
             <span class="trim-visual__label" id="trimStartLabel">начало</span>
             <span class="trim-visual__label" id="trimEndLabel">конец</span>
           </div>
+        </div>
+
+        <div class="replace-row">
+          <button class="replace-btn" id="videoReplace" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+            <span>Заменить видео</span>
+          </button>
         </div>
 
         <div class="meta">
