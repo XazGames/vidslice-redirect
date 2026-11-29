@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var STUDIO_URL = 'https://studio.youtube.com/channel/UC6EsywUD1mlkgYHqgCnJt8g/videos/upload?d=ud&filter=%5B%5D&sort=%7B%22columnType%22%3A%22date%22%2C%22sortOrder%22%3A%22DESCENDING%22%7D';
+  var STUDIO_URL = 'https://www.youtube.com/upload';
   var modal = null;
   var lastFile = null;
 
