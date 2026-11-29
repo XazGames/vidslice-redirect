@@ -1089,6 +1089,43 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1;
 }
 
+.yt-modal__text {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0 0 18px;
+}
+
+.yt-modal__go {
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: #ff0033;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  transition: transform 0.2s var(--ease-spring), filter 0.2s ease;
+}
+
+.yt-modal__go svg { width: 24px; height: 24px; }
+.yt-modal__go:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.yt-modal__go:active { transform: scale(0.98); }
+
+.yt-modal__note {
+  margin: 8px 0 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.yt-modal__actions { display: flex; }
+.yt-modal__actions .btn { flex: 1; }
+
 .demo-code {
   margin: 14px 0;
   padding: 13px;
