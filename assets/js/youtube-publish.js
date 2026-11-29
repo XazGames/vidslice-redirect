@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var STUDIO_URL = 'https://studio.youtube.com/';
+  var STUDIO_URL = 'https://studio.youtube.com/channel/UC6EsywUD1mlkgYHqgCnJt8g/videos/upload?d=ud&filter=%5B%5D&sort=%7B%22columnType%22%3A%22date%22%2C%22sortOrder%22%3A%22DESCENDING%22%7D';
   var modal = null;
   var lastFile = null;
 
@@ -19,9 +19,8 @@
       '    <h2 class="modal__title" id="youtubeStudioTitle">Открыть YouTube Studio</h2>' +
       '    <button class="modal__close" type="button" data-yt-close data-account-close aria-label="Закрыть">&times;</button>' +
       '  </div>' +
-      '  <p class="yt-modal__text">Видео уже скачано на устройство. Браузер не может сам поставить файл в поле загрузки YouTube.' +
-      ' На телефоне кнопка «Перейти» откроет меню «Поделиться» - выберите YouTube, и видео откроется сразу в нужном поле.' +
-      ' На компьютере откроется YouTube Studio, где файл нужно выбрать вручную.</p>' +
+      '  <p class="yt-modal__text">Видео уже скачано на устройство. Кнопка «Перейти» откроет страницу загрузки YouTube Studio,' +
+      ' где нужно выбрать скачанный файл в поле загрузки.</p>' +
       '  <button class="yt-modal__go" type="button" data-yt-go>' +
       '    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 12s0-3.8-.5-5.6c-.3-1-1-1.8-2-2C19.2 3.7 12 3.7 12 3.7s-7.2 0-9 .7c-1 .2-1.7 1-2 2C.5 8.2.5 12 .5 12s0 3.8.5 5.6c.3 1 1 1.8 2 2 1.8.7 9 .7 9 .7s7.2 0 9-.7c1-.2 1.7-1 2-2 .5-1.8.5-5.6.5-5.6Z"/><path fill="#fff" d="M9.8 15.6V8.4l6.3 3.6-6.3 3.6Z"/></svg>' +
       '    <span>Перейти</span>' +
@@ -61,18 +60,8 @@
 
   function go() {
     if (!lastFile) return;
-    var file = null;
-    try {
-      file = new File([lastFile.blob], lastFile.name, { type: lastFile.blob.type || 'video/mp4' });
-    } catch (error) {
-      file = null;
-    }
     close();
-    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: lastFile.name }).catch(function () { openStudio(); });
-    } else {
-      openStudio();
-    }
+    openStudio();
   }
 
   document.addEventListener('vidslice:download', function (event) {
