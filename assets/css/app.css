@@ -868,6 +868,8 @@ input[type="range"]::-moz-range-thumb {
   margin-bottom: 14px;
 }
 
+.trim-visual + .replace-row .replace-btn { margin-top: 12px; }
+
 .replace-btn {
   display: inline-flex;
   align-items: center;
