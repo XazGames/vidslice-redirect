@@ -289,6 +289,7 @@
   function initCardTilt() {
     var cards = document.querySelectorAll('.card');
     if (!cards.length) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 820px), (hover: none), (pointer: coarse)').matches) return;
     cards.forEach(function (card) {
       card.addEventListener('pointermove', function (e) {
         var r = card.getBoundingClientRect();
