@@ -289,6 +289,7 @@
   function initCardTilt() {
     var cards = document.querySelectorAll('.card');
     if (!cards.length) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 820px), (hover: none), (pointer: coarse)').matches) return;
     cards.forEach(function (card) {
       card.addEventListener('pointermove', function (e) {
         var r = card.getBoundingClientRect();
@@ -344,6 +345,8 @@
     var canvas = document.querySelector('.dot-field');
     if (!glow && !canvas) return;
 
+    var touchDevice = window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    var lastWidth = 0;
     var pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     var current = { x: pointer.x, y: pointer.y };
     var dots = [];
@@ -355,10 +358,18 @@
     var width = 0;
     var height = 0;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var grabbing = false;
+    var grabRadius = 170;
 
     function resize() {
-      width = window.innerWidth;
-      height = window.innerHeight;
+      var nextWidth = window.innerWidth;
+      var nextHeight = window.innerHeight;
+      // Мобильные браузеры меняют innerHeight при скролле (скрытие адресной строки).
+      // Не пересоздаём звёзды и кометы из-за этого — фон остаётся на месте.
+      if (touchDevice && lastWidth === nextWidth && height) return;
+      lastWidth = nextWidth;
+      width = nextWidth;
+      height = nextHeight;
       if (canvas) {
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
@@ -367,14 +378,18 @@
       var count = Math.max(30, Math.min(90, Math.floor((width * height) / 22000)));
       dots = [];
       comets = [];
+      grabbing = false;
       for (var i = 0; i < count; i++) {
         dots.push({
           x: Math.random() * width,
           y: Math.random() * height,
           ox: 0,
           oy: 0,
+          vx: 0,
+          vy: 0,
           r: 0.6 + Math.random() * 1.4,
-          phase: Math.random() * Math.PI * 2
+          phase: Math.random() * Math.PI * 2,
+          captured: 0
         });
       }
       draw(0);
@@ -410,19 +425,65 @@
     function draw(time, dt) {
       if (!ctx) return;
       ctx.clearRect(0, 0, width, height);
+      var dtSec = dt ? dt / 1000 : 0.016;
       for (var i = 0; i < dots.length; i++) {
         var d = dots[i];
-        var dx = pointer.x - d.x;
-        var dy = pointer.y - d.y;
-        var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        var force = Math.max(0, 1 - dist / 260);
-        var pull = force * force * 26;
         var drift = Math.sin(time / 900 + d.phase) * 3;
-        var x = d.x + (dx / dist) * pull;
-        var y = d.y + (dy / dist) * pull + drift;
+        var homeX = d.x;
+        var homeY = d.y + drift;
+        var dx = pointer.x - homeX;
+        var dy = pointer.y - homeY;
+        var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        var hover = Math.max(0, 1 - dist / 260);
+        var px = homeX;
+        var py = homeY;
+        var radius = d.r + hover * 1.5;
+        var alpha = 0.18 + hover * 0.45;
+
+        if (grabbing && dist < grabRadius) {
+          var pull = 1 - dist / grabRadius;
+          var targetX = pointer.x - homeX + Math.cos(d.phase * 2.1) * (9 + pull * 14);
+          var targetY = pointer.y - homeY - drift + Math.sin(d.phase * 2.7) * (9 + pull * 14);
+          d.captured = Math.min(1, d.captured + dtSec * (1.8 + pull * 1.6));
+          var ease = 1 - Math.exp(-dtSec * (7 + pull * 9));
+          d.ox += (targetX - d.ox) * ease;
+          d.oy += (targetY - d.oy) * ease;
+          d.vx *= 0.72;
+          d.vy *= 0.72;
+          px = homeX + d.ox;
+          py = homeY + d.oy;
+          radius = d.r + 1.8 + pull * 2.4;
+          alpha = 0.45 + pull * 0.5;
+        } else {
+          var pull = hover * hover * 26;
+          var hoverX = (dx / dist) * pull;
+          var hoverY = (dy / dist) * pull;
+          var released = d.captured > 0.01 || Math.abs(d.ox) > 0.6 || Math.abs(d.oy) > 0.6 || Math.abs(d.vx) > 1.5 || Math.abs(d.vy) > 1.5;
+          if (released) {
+            d.captured = Math.max(0, d.captured - dtSec * 2.2);
+            var spring = d.captured > 0 ? 20 : 44;
+            var damping = Math.exp(-dtSec * (d.captured > 0 ? 3.2 : 7.5));
+            d.vx += (-d.ox * spring - d.vx * 7.5) * dtSec;
+            d.vy += (-d.oy * spring - d.vy * 7.5) * dtSec;
+            d.vx *= damping;
+            d.vy *= damping;
+            d.ox += d.vx * dtSec;
+            d.oy += d.vy * dtSec;
+            if (d.captured <= 0.01 && Math.abs(d.ox) < 0.6 && Math.abs(d.oy) < 0.6 && Math.abs(d.vx) < 1.5 && Math.abs(d.vy) < 1.5) {
+              d.ox = 0; d.oy = 0; d.vx = 0; d.vy = 0; d.captured = 0;
+            }
+          }
+          px = homeX + d.ox + hoverX;
+          py = homeY + d.oy + hoverY;
+          if (d.ox || d.oy) {
+            radius = d.r + 0.8 + Math.min(2.2, Math.sqrt(d.vx * d.vx + d.vy * d.vy) / 140);
+            alpha = 0.28 + Math.min(0.55, Math.sqrt(d.ox * d.ox + d.oy * d.oy) / 80);
+          }
+        }
+
         ctx.beginPath();
-        ctx.arc(x, y, d.r + force * 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + dotColor + ',' + (0.18 + force * 0.55) + ')';
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + dotColor + ',' + alpha + ')';
         ctx.fill();
       }
 
@@ -480,7 +541,22 @@
       requestAnimationFrame(frame);
     }
 
+    function releaseDots() {
+      if (!grabbing) return;
+      grabbing = false;
+      for (var i = 0; i < dots.length; i++) {
+        var d = dots[i];
+        if (d.captured < 0.02 && Math.abs(d.ox) < 0.2 && Math.abs(d.oy) < 0.2) continue;
+        var angle = d.phase * 4.17 + Math.random() * 0.8;
+        var speed = 320 + Math.random() * 520 + d.captured * 220;
+        d.vx += Math.cos(angle) * speed;
+        d.vy += Math.sin(angle) * speed - 120;
+        d.captured = Math.max(d.captured, 0.25);
+      }
+    }
+
     window.addEventListener('pointermove', function (event) {
+      if (touchDevice || event.pointerType === 'touch') return;
       var dx = event.clientX - pointer.x;
       var dy = event.clientY - pointer.y;
       pointer.x = event.clientX;
@@ -493,8 +569,22 @@
       }
     }, { passive: true });
 
+    window.addEventListener('pointerdown', function (event) {
+      if (touchDevice || event.pointerType === 'touch') return;
+      if (event.button !== 0) return;
+      if (event.target.closest('button, a, input, textarea, select, label, summary, [role="button"], [contenteditable="true"], .card, .modal, .picker, .account-shell, .projects-gallery, .photo-screen__shell, .cropbox, .timeline, .track')) return;
+      grabbing = true;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      if (glow) glow.classList.add('is-visible');
+    });
+
+    window.addEventListener('pointerup', releaseDots);
+    window.addEventListener('pointercancel', releaseDots);
+
     window.addEventListener('pointerleave', function () {
       if (glow) glow.classList.remove('is-visible');
+      releaseDots();
     });
 
     window.addEventListener('resize', resize);
@@ -544,8 +634,16 @@
     var active = -1;
     var thumbsFresh = false;
     var listTimer = null;
+    var running = false;
     function defaultCrop() { return { x: 0, y: 0, w: 1, h: 1, ratio: 'free', square: false }; }
     function storeCrop() { var job = activeJob(); if (job) job.crop = Object.assign({}, crop); }
+    function setBusy(value) {
+      running = value;
+      [quality, format, size, cropRatio, cropReset, squareBtn, replaceBtn, addBtn, removeBtn].forEach(function (node) {
+        if (node) node.disabled = value;
+      });
+      if (drop) drop.classList.toggle('is-busy', value);
+    }
     var crop = defaultCrop();
     var drag = null;
 
@@ -624,6 +722,25 @@
       return new Promise(function (resolve) { canvas.toBlob(resolve, type, q); });
     }
 
+    async function encodeBest(canvas, requested, q, originalSize) {
+      var types = [requested];
+      ['image/webp', 'image/jpeg', 'image/png'].forEach(function (type) {
+        if (type !== requested && types.indexOf(type) < 0) types.push(type);
+      });
+      var best = null;
+      var bestType = '';
+      for (var i = 0; i < types.length; i++) {
+        var blob = null;
+        try { blob = await encode(canvas, types[i], q); } catch (e) { blob = null; }
+        if (!blob) continue;
+        var type = blob.type || types[i];
+        if (!best || blob.size < best.size) { best = blob; bestType = type; }
+        if (type === requested && best.size <= originalSize) break;
+      }
+      if (!best) throw new Error('Браузер не смог сохранить результат.');
+      return { blob: best, type: bestType };
+    }
+
     function resetResult(job) {
       if (!job) return;
       if (job.resultUrl) URL.revokeObjectURL(job.resultUrl);
@@ -661,8 +778,9 @@
 
         var icon = document.createElement('span');
         icon.className = 'download-file__icon';
+        if (!job.resultUrl && job.blob) job.resultUrl = URL.createObjectURL(job.blob);
         var image = document.createElement('img');
-        image.src = job.resultUrl || job.url;
+        image.src = job.resultUrl || '';
         image.alt = '';
         icon.appendChild(image);
 
@@ -784,6 +902,10 @@
     }
 
     function addFiles(files) {
+      if (running) {
+        toast('Дождитесь завершения', 'Сначала закончится текущее сжатие.', 'error');
+        return;
+      }
       var added = 0;
       for (var i = 0; i < files.length; i++) {
         var file = files[i];
@@ -815,6 +937,7 @@
     }
 
     function removeActive() {
+      if (running) return;
       var job = activeJob();
       if (!job) return;
       resetResult(job);
@@ -908,55 +1031,66 @@
 
       var requested = format ? format.value : 'image/jpeg';
       var q = Number(quality ? quality.value : 80) / 100;
-      var blob = await encode(canvas, requested, q);
-      if (!blob) throw new Error('Браузер не смог сохранить результат.');
-      if (!blob.type) blob = new Blob([blob], { type: requested });
+      var result = await encodeBest(canvas, requested, q, job.file.size);
 
-      job.blob = blob;
-      job.resultType = requested;
-      job.resultBytes = blob.size;
-      job.resultUrl = URL.createObjectURL(blob);
+      job.blob = result.blob;
+      job.resultType = result.type;
+      job.resultBytes = result.blob.size;
+      job.resultUrl = URL.createObjectURL(result.blob);
     }
 
     async function compress() {
-      if (!jobs.length) return;
+      if (!jobs.length || running) return;
       beginWork();
+      setBusy(true);
       showError(error, '');
       if (button) button.disabled = true;
       setFileList(false);
       invalidateResults();
+      var queue = jobs.slice();
       var done = 0;
+      var failed = 0;
       try {
         setProgress(0.03, 'Готовим...');
         scrollToNode(progress, 500);
-        for (var i = 0; i < jobs.length; i++) {
-          var label = 'Сжимаем ' + (i + 1) + ' / ' + jobs.length;
+        for (var i = 0; i < queue.length; i++) {
+          var job = queue[i];
+          var label = 'Сжимаем ' + (i + 1) + ' / ' + queue.length;
           if (button) button.textContent = label;
-          setProgress(0.05 + (i / jobs.length) * 0.85, label);
-          await new Promise(function (resolve) { setTimeout(resolve, 140); });
-          await compressOne(jobs[i]);
-          done++;
-          setProgress(0.05 + (done / jobs.length) * 0.85, label);
-          await new Promise(function (resolve) { setTimeout(resolve, 160); });
+          setProgress(0.05 + (i / queue.length) * 0.85, label);
+          await new Promise(function (resolve) { setTimeout(resolve, 60); });
+          try {
+            await compressOne(job);
+            done++;
+          } catch (e) {
+            failed++;
+            resetResult(job);
+          }
+          setProgress(0.05 + ((i + 1) / queue.length) * 0.85, label);
+          await new Promise(function (resolve) { setTimeout(resolve, 60); });
         }
-        setProgress(1, 'Готово');
+        setProgress(1, failed ? 'Готово с ошибками' : 'Готово');
         renderStats();
         if (result) {
           result.classList.add('is-active');
           var text = result.querySelector('[data-result-text]');
           if (text) {
-            var label = formatLabel(format ? format.value : 'image/jpeg');
-            text.textContent = done > 1
-              ? 'Готово ' + done + ' фото. Кадр учтён, формат ' + label + ' сохранён.'
-              : 'Кадр учтён, формат ' + label + ' сохранён.';
+            var ok = jobs.filter(function (j) { return j.blob; });
+            var label = ok.length ? formatLabel(ok[0].resultType || ok[0].blob.type) : formatLabel(format ? format.value : 'image/jpeg');
+            text.textContent = failed
+              ? 'Готово ' + done + ' фото. Не удалось сжать ' + failed + '. Формат результата: ' + label + '.'
+              : done > 1
+                ? 'Готово ' + done + ' фото. Кадр учтён, формат ' + label + ' сохранён.'
+                : 'Кадр учтён, формат ' + label + ' сохранён.';
           }
         }
         if (download) download.disabled = !activeJob() || !activeJob().blob;
-        if (downloadAll) downloadAll.disabled = jobs.some(function (job) { return !job.blob; });
+        if (downloadAll) downloadAll.disabled = jobs.some(function (j) { return !j.blob; });
+        if (failed) showError(error, 'Не удалось сжать ' + failed + ' фото. Остальные результаты готовы.');
         scrollToNode(download, 350);
         if (done > 1) {
           toast('Готово', 'Сжато ' + done + ' фото - нажмите «Скачать все в архиве»');
-        } else {
+        } else if (done === 1) {
           toast('Готово', 'Фото сжато - скачиваем');
           setTimeout(function () { downloadJob(activeJob()); }, 150);
         }
@@ -964,21 +1098,28 @@
         clearProgress();
         showError(error, (e && e.message) || 'Не удалось сжать фото.');
       } finally {
+        setBusy(false);
         endWork();
         renderControls();
         if (download) download.disabled = !activeJob() || !activeJob().blob;
-        if (downloadAll) downloadAll.disabled = jobs.some(function (job) { return !job.blob; });
+        if (downloadAll) downloadAll.disabled = jobs.some(function (j) { return !j.blob; });
       }
     }
 
     function downloadJob(job) {
-      if (!job || !job.blob) return;
+      if (!job || !job.blob) {
+        toast('Нет сжатого результата', 'Сначала нажмите «Сжать фото».', 'error');
+        return;
+      }
       downloadBlob(job.blob, outputName(job));
     }
 
     async function downloadAllJobs() {
       var ready = jobs.filter(function (job) { return job.blob; });
-      if (!ready.length) return;
+      if (!ready.length) {
+        toast('Нет сжатых результатов', 'Сначала нажмите «Сжать фото».', 'error');
+        return;
+      }
       if (ready.length === 1) { downloadJob(ready[0]); return; }
       try {
         var entries = ready.map(function (job) { return { name: outputName(job), blob: job.blob }; });
@@ -990,28 +1131,35 @@
       }
     }
 
+    function openPicker() {
+      if (!running) picker.open();
+    }
+    function settingsChanged() {
+      if (!running) invalidateResults();
+    }
     input.addEventListener('change', function () {
       if (input.files && input.files.length) addFiles(Array.prototype.slice.call(input.files));
       input.value = '';
     });
     if (button) button.addEventListener('click', compress);
     if (quality) quality.addEventListener('input', function () {
+      if (running) return;
       if (qualityValue) qualityValue.textContent = quality.value + '%';
       invalidateResults();
     });
-    if (format) format.addEventListener('change', invalidateResults);
-    if (size) size.addEventListener('change', invalidateResults);
+    if (format) format.addEventListener('change', settingsChanged);
+    if (size) size.addEventListener('change', settingsChanged);
     if (download) download.addEventListener('click', function () { downloadJob(activeJob()); });
     if (downloadAll) downloadAll.addEventListener('click', downloadAllJobs);
     if (downloadAllToggle) downloadAllToggle.addEventListener('click', function () {
       setFileList(!downloadAllToggle.classList.contains('is-open'));
     });
-    if (replaceBtn) replaceBtn.addEventListener('click', picker.open);
-    if (addBtn) addBtn.addEventListener('click', picker.open);
+    if (replaceBtn) replaceBtn.addEventListener('click', openPicker);
+    if (addBtn) addBtn.addEventListener('click', openPicker);
     if (removeBtn) removeBtn.addEventListener('click', removeActive);
 
     if (drop) {
-      drop.addEventListener('click', function () { picker.open(); });
+      drop.addEventListener('click', openPicker);
       ['dragenter', 'dragover'].forEach(function (type) {
         drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add('is-over'); });
       });
@@ -1024,6 +1172,7 @@
     }
 
     if (cropRatio) cropRatio.addEventListener('change', function () {
+      if (running) return;
       crop.ratio = cropRatio.value;
       crop.square = crop.ratio === '1:1';
       applyRatio(true);
@@ -1031,8 +1180,12 @@
       updateSquareButton();
       invalidateResults();
     });
-    if (cropReset) cropReset.addEventListener('click', function () { resetCrop(); invalidateResults(); });
-    if (squareBtn) squareBtn.addEventListener('click', toggleSquare);
+    if (cropReset) cropReset.addEventListener('click', function () {
+      if (running) return;
+      resetCrop();
+      invalidateResults();
+    });
+    if (squareBtn) squareBtn.addEventListener('click', function () { if (!running) toggleSquare(); });
 
     if (cropBox && cropHandle) {
       cropBox.addEventListener('pointerdown', function (e) {
@@ -1046,7 +1199,7 @@
     }
 
     function startDrag(e, resize) {
-      if (!activeJob() || !preview) return;
+      if (running || !activeJob() || !preview) return;
       e.preventDefault();
       drag = {
         resize: resize,
@@ -1137,8 +1290,8 @@
       onFiles: function (files) { setFile(files[0]); }
     });
 
-    var CORE_URL = new URL('vendor/ffmpeg/ffmpeg-core.js', document.baseURI).href;
-    var WASM_GZ_URL = new URL('vendor/ffmpeg/ffmpeg-core.wasm.gz', document.baseURI).href;
+    var CORE_URL = new URL('/vendor/ffmpeg/ffmpeg-core.js', location.origin).href;
+    var WASM_GZ_URL = new URL('/vendor/ffmpeg/ffmpeg-core.wasm.gz', location.origin).href;
     var CDN_WASM_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm';
     var engine = null;
     var enginePromise = null;
@@ -1501,7 +1654,11 @@
     if (download) download.addEventListener('click', function () {
       if (!outputBlob) return;
       var base = (file ? file.name : 'video').replace(/\.[^.]+$/, '');
-      downloadBlob(outputBlob, base + '-vidslice.mp4');
+      var name = base + '-vidslice.mp4';
+      downloadBlob(outputBlob, name);
+      document.dispatchEvent(new CustomEvent('vidslice:download', {
+        detail: { blob: outputBlob, name: name, kind: 'video' }
+      }));
     });
 
     if (replaceBtn) replaceBtn.addEventListener('click', picker.open);
