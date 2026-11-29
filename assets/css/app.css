@@ -92,6 +92,11 @@ button { cursor: pointer; }
 
 .cursor-glow.is-visible { opacity: 1; }
 
+@media (hover: none), (pointer: coarse) {
+  .cursor-glow { display: none; }
+  .dot-field { position: fixed; }
+}
+
 .dot-field {
   position: fixed;
   inset: 0;
