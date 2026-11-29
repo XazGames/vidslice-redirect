@@ -1591,7 +1591,11 @@
     if (download) download.addEventListener('click', function () {
       if (!outputBlob) return;
       var base = (file ? file.name : 'video').replace(/\.[^.]+$/, '');
-      downloadBlob(outputBlob, base + '-vidslice.mp4');
+      var name = base + '-vidslice.mp4';
+      downloadBlob(outputBlob, name);
+      document.dispatchEvent(new CustomEvent('vidslice:download', {
+        detail: { blob: outputBlob, name: name, kind: 'video' }
+      }));
     });
 
     if (replaceBtn) replaceBtn.addEventListener('click', picker.open);
